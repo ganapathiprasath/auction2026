@@ -38,6 +38,15 @@ async function parseImagesFromRequest(req) {
     }
   }
 
+  const invalidUrl = urlImages.find(
+    (u) => !/^https?:\/\/.+/i.test(u) && !u.startsWith('/uploads/')
+  );
+  if (invalidUrl) {
+    const err = new Error('Image URLs must start with http://, https://, or /uploads/.');
+    err.status = 400;
+    throw err;
+  }
+
   return [...uploaded, ...urlImages].slice(0, 6);
 }
 
@@ -532,9 +541,16 @@ exports.createAuction = async (req, res, next) => {
 
     const startPriceNum = Number(startingPrice);
     const minIncNum = Number(minimumIncrement);
-    const reserveNum = reservePrice ? Number(reservePrice) : 0;
+    const reserveNum = reservePrice !== undefined && reservePrice !== '' ? Number(reservePrice) : 0;
 
-    if (startPriceNum < 1 || minIncNum < 1 || reserveNum < 0) {
+    if (
+      !Number.isFinite(startPriceNum) ||
+      !Number.isFinite(minIncNum) ||
+      !Number.isFinite(reserveNum) ||
+      startPriceNum < 1 ||
+      minIncNum < 1 ||
+      reserveNum < 0
+    ) {
       return res.status(400).json({ message: 'Invalid pricing values.' });
     }
 

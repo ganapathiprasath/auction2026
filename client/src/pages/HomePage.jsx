@@ -86,11 +86,27 @@ export default function HomePage() {
       setRecommended(applyUpdate);
     };
 
+    const onStatusChanged = (change) => {
+      const updateStatus = (list) =>
+        list.map((a) =>
+          a._id === change.auctionId
+            ? { ...a, status: change.status, ...(change.outcome ? { outcome: change.outcome } : {}) }
+            : a
+        );
+      setFeatured(updateStatus);
+      setNewlyListed(updateStatus);
+      setEndingSoon(updateStatus);
+      setTrending(updateStatus);
+      setRecommended(updateStatus);
+    };
+
     socket.on('auction:created', onCreated);
     socket.on('auction:bidUpdate', onBidUpdate);
+    socket.on('auction:statusChanged', onStatusChanged);
     return () => {
       socket.off('auction:created', onCreated);
       socket.off('auction:bidUpdate', onBidUpdate);
+      socket.off('auction:statusChanged', onStatusChanged);
     };
   }, [socket]);
 

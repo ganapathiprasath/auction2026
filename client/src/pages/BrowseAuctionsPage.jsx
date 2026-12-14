@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import AuctionCard from '../components/AuctionCard';
 import { SkeletonGrid } from '../components/SkeletonCard';
 
 export default function BrowseAuctionsPage() {
+  const { socket } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [auctions, setAuctions] = useState([]);
@@ -21,6 +23,57 @@ export default function BrowseAuctionsPage() {
   const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
+
+  useEffect(() => {
+    setQ(searchParams.get('q') || '');
+    setCategory(searchParams.get('category') || 'all');
+    setStatus(searchParams.get('status') || 'active');
+    setSort(searchParams.get('sort') || 'newest');
+    setMinPrice(searchParams.get('minPrice') || '');
+    setMaxPrice(searchParams.get('maxPrice') || '');
+    setPage(Number(searchParams.get('page')) || 1);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onBidUpdate = (update) => {
+      setAuctions((prev) =>
+        prev.map((a) =>
+          a._id === update.auctionId
+            ? {
+                ...a,
+                currentBid: update.currentBid,
+                bidCount: update.bidCount,
+                highestBidder: update.highestBidder,
+                endDate: update.endDate,
+              }
+            : a
+        )
+      );
+    };
+
+    const onStatusChanged = (change) => {
+      setAuctions((prev) =>
+        prev.map((a) =>
+          a._id === change.auctionId
+            ? {
+                ...a,
+                status: change.status,
+                ...(change.outcome ? { outcome: change.outcome } : {}),
+              }
+            : a
+        )
+      );
+    };
+
+    socket.on('auction:bidUpdate', onBidUpdate);
+    socket.on('auction:statusChanged', onStatusChanged);
+    return () => {
+      socket.off('auction:bidUpdate', onBidUpdate);
+      socket.off('auction:statusChanged', onStatusChanged);
+    };
+  }, [socket]);
 
   useEffect(() => {
     api.get('/categories').then((res) => setCategories(res.data.categories || [])).catch(() => {});

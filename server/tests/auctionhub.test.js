@@ -436,4 +436,38 @@ describe('AuctionHub Full-Stack API & Real-Time Integration Tests', () => {
     assert.ok(chatRes.body.reply);
     assert.ok(Array.isArray(chatRes.body.matchedAuctions));
   });
+
+  it('rejects unsafe image URLs and non-numeric pricing on auction creation', async () => {
+    const now = Date.now();
+    const badUrlRes = await request(app)
+      .post('/api/auctions')
+      .set('Authorization', `Bearer ${ganapathiToken}`)
+      .send({
+        title: 'Invalid URL Test Item',
+        description: 'Testing image URL validation on backend',
+        category: electronicsCatId,
+        startingPrice: 1000,
+        minimumIncrement: 100,
+        startDate: new Date(now - 10_000).toISOString(),
+        endDate: new Date(now + 3600_000).toISOString(),
+        location: 'Chennai',
+        imageUrls: ['javascript:alert(1)'],
+      });
+    assert.equal(badUrlRes.status, 400);
+
+    const badPriceRes = await request(app)
+      .post('/api/auctions')
+      .set('Authorization', `Bearer ${ganapathiToken}`)
+      .send({
+        title: 'Invalid Price Test Item',
+        description: 'Testing numeric pricing validation on backend',
+        category: electronicsCatId,
+        startingPrice: 'not-a-number',
+        minimumIncrement: 100,
+        startDate: new Date(now - 10_000).toISOString(),
+        endDate: new Date(now + 3600_000).toISOString(),
+        location: 'Chennai',
+      });
+    assert.equal(badPriceRes.status, 400);
+  });
 });
